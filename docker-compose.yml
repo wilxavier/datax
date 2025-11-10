@@ -1,3 +1,4 @@
+version: "3.8"
 
 services:
   scylla-node1:
@@ -7,23 +8,47 @@ services:
     command: --seeds=scylla-node1,scylla-node2 --smp 1 --memory 512M --overprovisioned 1 --api-address 0.0.0.0
     networks:
       - scylla-network
+    ports:
+      - "9042:9042"   # CQL
+      - "9180:9180"   # REST / Alternator
+    volumes:
+      - scylla-data-node1:/var/lib/scylla
+    healthcheck:
+      test: ["CMD", "bash", "-c", "ss -ltn '( sport = :9042 )' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
 
   scylla-node2:
     image: scylladb/scylla
     restart: always
     container_name: scylla-node2
-    command: --seeds=scylla-node1,scylla-node2 --smp 1 --memory 512M --overprovisioned 1 --api-address 0.0.0.0  
+    command: --seeds=scylla-node1,scylla-node2 --smp 1 --memory 512M --overprovisioned 1 --api-address 0.0.0.0
     networks:
       - scylla-network
-    
-  
+    depends_on:
+      scylla-node1:
+        condition: service_healthy
+    volumes:
+      - scylla-data-node2:/var/lib/scylla
+
   scylla-node3:
     image: scylladb/scylla
     restart: always
     container_name: scylla-node3
-    command: --seeds=scylla-node1,scylla-node2 --smp 1 --memory 512M --overprovisioned 1 --api-address 0.0.0.0  
-    networks: 
+    command: --seeds=scylla-node1,scylla-node2 --smp 1 --memory 512M --overprovisioned 1 --api-address 0.0.0.0
+    networks:
       - scylla-network
+    depends_on:
+      scylla-node1:
+        condition: service_healthy
+    volumes:
+      - scylla-data-node3:/var/lib/scylla
+
+volumes:
+  scylla-data-node1:
+  scylla-data-node2:
+  scylla-data-node3:
 
 networks:
   scylla-network:
